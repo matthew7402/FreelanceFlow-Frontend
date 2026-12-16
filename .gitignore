@@ -22,4 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-.env
+# Local environment files; .env.example is the committed template
+.env*
+!.env.example
