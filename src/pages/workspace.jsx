@@ -10,22 +10,22 @@ export default function Workspace() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteMessage, setInviteMessage] = useState("");
 
-  useEffect(() => {
-    fetchProjects();
-  }, []);
-
   /* =========================
      FETCH PROJECTS
   ========================= */
-  const fetchProjects = async () => {
-    try {
-      const res = await API.get(`/workspaces/${id}/projects`);
-      setProjects(res.data);
-    } catch (err) {
-      console.error(err);
-      alert("Failed to fetch projects");
-    }
-  };
+  useEffect(() => {
+    const fetchProjects = async () => {
+      try {
+        const res = await API.get(`/workspaces/${id}/projects`);
+        setProjects(res.data);
+      } catch (err) {
+        console.error(err);
+        alert("Failed to fetch projects");
+      }
+    };
+
+    fetchProjects();
+  }, [id]);
 
   /* =========================
      CREATE PROJECT

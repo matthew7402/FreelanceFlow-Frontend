@@ -1,22 +1,24 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import API from "../api/api";
 import WorkspaceCard from "../components/WorkspaceCard";
 
 export default function Dashboard() {
   const [workspaces, setWorkspaces] = useState([]);
 
+  const fetchWorkspaces = useCallback(
+    () =>
+      API.get("/workspaces")
+        .then((res) => setWorkspaces(res.data))
+        .catch((err) => {
+          console.error(err);
+          alert("Failed to fetch workspaces");
+        }),
+    []
+  );
+
   useEffect(() => {
     fetchWorkspaces();
-  }, []);
-
-  const fetchWorkspaces = async () => {
-    try {
-      const res = await API.get("/workspaces");
-      setWorkspaces(res.data);
-    } catch (err) {
-      alert("Failed to fetch workspaces");
-    }
-  };
+  }, [fetchWorkspaces]);
 
   const createWorkspace = async () => {
     const name = prompt("Workspace name");
@@ -28,6 +30,7 @@ export default function Dashboard() {
       // Reloading provides the complete workspace shape used by the card.
       await fetchWorkspaces();
     } catch (err) {
+      console.error(err);
       alert("Failed to create workspace");
     }
   };

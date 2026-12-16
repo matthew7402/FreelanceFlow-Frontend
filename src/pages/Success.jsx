@@ -3,6 +3,14 @@ import { useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import API from "../api/api";
 
+async function activateSubscription(sessionId) {
+  try {
+    await API.get(`/stripe-success?session_id=${sessionId}`);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
 export default function Success() {
   const [params] = useSearchParams();
 
@@ -12,15 +20,7 @@ export default function Success() {
     if (sessionId) {
       activateSubscription(sessionId);
     }
-  }, []);
-
-  const activateSubscription = async (sessionId) => {
-    try {
-      await API.get(`/stripe-success?session_id=${sessionId}`);
-    } catch (err) {
-      console.error(err);
-    }
-  };
+  }, [params]);
 
   return (
     <div className="page-glow grid min-h-full place-items-center px-5 py-12 text-center">
