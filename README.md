@@ -12,7 +12,7 @@ FreelanceFlow is a workspace app for freelancers and small teams. You create a w
 
 **Accounts and sessions**
 - You register with a name, email and password, then sign in.
-- The JWT returned at login is stored in `localStorage` and sent as a `Bearer` token on every API request. The session survives a page refresh and is cleared on logout.
+- The JWT returned at login is stored in `localStorage` and sent as a `Bearer` token on every API request and in the Socket.IO handshake. The session survives a page refresh and is cleared on logout.
 - The dashboard, workspace and project routes sit behind a `ProtectedRoute` that sends signed-out visitors to the login page.
 
 **Workspaces**
@@ -26,7 +26,7 @@ FreelanceFlow is a workspace app for freelancers and small teams. You create a w
 - Each workspace has a project board. You can create a project with a name and an optional description, edit it, or delete it after a confirmation prompt. The API only lets the workspace owner delete.
 
 **Real-time project chat**
-- Opening a project loads its message history over REST, then joins that project's Socket.IO room.
+- Opening a project loads its message history over REST, then connects to Socket.IO with the user's JWT and joins that project's room. The API only lets workspace members read or join a project's chat.
 - Messages are sent over the socket and the server broadcasts them to everyone in the room, so they appear for all participants without a refresh. Your own messages are right-aligned, and the view scrolls to the newest one.
 
 **Stripe subscription checkout**
@@ -86,7 +86,7 @@ Tests sit next to the code they cover as `*.test.js` or `*.test.jsx`.
 | `POST` | `/workspaces/:id/invite` | Workspace page |
 | `GET` | `/messages/:projectId` | Project chat (history) |
 
-**Real-time chat via Socket.IO.** `src/services/Socket.js` creates one client for `VITE_API_SOCKET_URL` with `autoConnect: false`. When the project page mounts, it connects, emits `joinProject` with the project id, and listens for `newMessage` (appended to the conversation) and `errorMessage` (shown as an alert). Sending emits `sendMessage` with `{ projectId, senderId, content }`, where `senderId` is decoded from the stored JWT. On unmount the page removes its listeners and disconnects.
+**Real-time chat via Socket.IO.** `src/services/Socket.js` creates one client for `VITE_API_SOCKET_URL` with `autoConnect: false`. Its `auth` option is a callback that reads the token from `localStorage` on every connect, so the handshake always carries the current session, including after a sign-in that happened after page load. When the project page mounts, it registers its listeners and connects. On every `connect` (including reconnects) it emits `joinProject` with the project id. It listens for `newMessage` (appended to the conversation) and `errorMessage` (shown as an alert). If the server rejects the handshake, for example because of an expired token, the header shows that chat is offline. Sending emits `sendMessage` with `{ projectId, senderId, content }`. The API takes the sender from the token, and `senderId` is kept only for older API versions. On unmount the page removes its listeners and disconnects, so the next visit opens a fresh, authenticated connection.
 
 ## Getting started
 
@@ -130,10 +130,11 @@ Vite inlines these values at build time, so they must never hold secrets. Stripe
 The tests use Vitest and React Testing Library in a jsdom environment. They never reach a real backend: the API module is mocked, or requests resolve through a local axios adapter, and the shared Socket.IO client is replaced by a stub that records event handlers. The suite covers:
 
 - **API client:** the base URL comes from the environment, and the stored JWT is attached as a `Bearer` header.
+- **Socket client:** it stays disconnected until a page connects it, and its handshake sends the token stored at connect time.
 - **Auth state:** signed-out visitors are redirected, a saved session renders protected pages immediately after a refresh, corrupt saved data is treated as signed out, and logout clears the session.
 - **Login form:** it posts the credentials, saves the session and navigates to the dashboard, and alerts on a failed login.
 - **Workspace page:** it renders projects from the API, deletes after confirmation, and validates, sends and reports member invites.
-- **Project chat:** it loads history, joins the room, shows broadcast messages, sends messages with the user's id, and disconnects on unmount.
+- **Project chat:** it loads history, joins the room after connecting and again after every reconnect, shows when the server rejects the connection, shows broadcast messages, sends messages, and disconnects on unmount.
 
 ```bash
 npm test
@@ -150,7 +151,6 @@ Vercel deploys `main` automatically. The real `VITE_*` values are set in the Ver
 
 - Replace the browser `prompt`, `alert` and `confirm` dialogs with in-app forms, inline validation and toasts, and add loading states.
 - Handle expired tokens. The JWT expires after a day, but the client never checks expiry or reacts to `401` responses. A response interceptor that signs the user out would fix that.
-- Authenticate the Socket.IO connection with the JWT, so the server works out who sent a message instead of trusting the client's `senderId`. This also needs backend changes.
 - Show workspace members on the workspace page and let owners remove them.
 - Add Playwright end-to-end tests against a seeded backend.
 

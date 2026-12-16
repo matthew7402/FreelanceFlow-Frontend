@@ -9,6 +9,7 @@ export default function Project() {
 
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
+  const [chatOffline, setChatOffline] = useState(false);
   const bottomRef = useRef();
 
   const user = jwtDecode(localStorage.getItem("token"));; // must contain id
@@ -30,21 +31,38 @@ export default function Project() {
 
   // ✅ 2. Socket setup
   useEffect(() => {
+    // Rooms belong to a connection, so join on every (re)connect.
+    const joinProject = () => {
+      setChatOffline(false);
+      socket.emit("joinProject", id);
+    };
+
+    const appendMessage = (msg) => {
+      setMessages((prev) => [...prev, msg]);
+    };
+
+    const showError = (err) => {
+      alert(err);
+    };
+
+    // The server rejects handshakes without a valid token, and the client
+    // does not retry those (socket.active is false), so say so. Transient
+    // network errors are retried automatically.
+    const handleConnectError = () => {
+      if (!socket.active) setChatOffline(true);
+    };
+
+    socket.on("connect", joinProject);
+    socket.on("newMessage", appendMessage);
+    socket.on("errorMessage", showError);
+    socket.on("connect_error", handleConnectError);
     socket.connect();
 
-    socket.emit("joinProject", id);
-
-    socket.on("newMessage", (msg) => {
-      setMessages((prev) => [...prev, msg]);
-    });
-
-    socket.on("errorMessage", (err) => {
-      alert(err);
-    });
-
     return () => {
-      socket.off("newMessage");
-      socket.off("errorMessage");
+      socket.off("connect", joinProject);
+      socket.off("newMessage", appendMessage);
+      socket.off("errorMessage", showError);
+      socket.off("connect_error", handleConnectError);
       socket.disconnect();
     };
   }, [id]);
@@ -58,6 +76,8 @@ export default function Project() {
   const sendMessage = () => {
     if (!input.trim()) return;
 
+    // The API takes the sender from the socket's token. senderId is only
+    // read by older API versions, so it is kept for compatibility.
     socket.emit("sendMessage", {
       projectId: id,
       senderId: user.id,
@@ -72,7 +92,7 @@ export default function Project() {
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-200/50">
       <div className="flex items-center gap-4 border-b border-slate-100 px-5 py-4 sm:px-7">
         <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 text-white">◈</div>
-        <div><p className="display-font font-bold text-slate-900">Project conversation</p><p className="flex items-center gap-1.5 text-xs text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Live collaboration</p></div>
+        <div><p className="display-font font-bold text-slate-900">Project conversation</p><p className="flex items-center gap-1.5 text-xs text-slate-500"><span className={`h-1.5 w-1.5 rounded-full ${chatOffline ? "bg-rose-500" : "bg-emerald-500"}`} />{chatOffline ? "Chat offline. Sign in again to reconnect." : "Live collaboration"}</p></div>
       </div>
 
       <div className="flex-1 overflow-y-auto bg-slate-50/70 p-5 sm:p-7">
