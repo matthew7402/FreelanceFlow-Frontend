@@ -28,8 +28,22 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route path="/workspace/:id" element={<Workspace />} />
-          <Route path="/project/:id" element={<Project />} />
+          <Route
+            path="/workspace/:id"
+            element={
+              <ProtectedRoute>
+                <Workspace />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/project/:id"
+            element={
+              <ProtectedRoute>
+                <Project />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/success" element={<Success />} />
           <Route path="/cancel" element={<Cancel />} />
         </Routes>
